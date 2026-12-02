@@ -456,6 +456,17 @@ func (s *SettlementService) RunMidnightProcess(bypassReserve ...bool) (*models.M
 	}
 	defer tx.Rollback()
 
+	// Acquire transaction-scoped advisory lock to prevent overlapping executions across workers or manual triggers
+	var lockAcquired bool
+	if err := tx.QueryRow(`SELECT pg_try_advisory_xact_lock(hashtext('sts_settlement_process'))`).Scan(&lockAcquired); err != nil {
+		return nil, fmt.Errorf("failed to acquire settlement advisory lock: %w", err)
+	}
+	if !lockAcquired {
+		log.Println("Settlement process already running in another instance; skipping overlapping execution.")
+		result.Message = "Settlement process is already running in another instance; skipped overlapping run."
+		return result, nil
+	}
+
 	// Step 0: Scan bookings table to sync any completed bookings into the settlements table
 	err = s.SyncBookingsToSettlements(tx)
 	if err != nil {

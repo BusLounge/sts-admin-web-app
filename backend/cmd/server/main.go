@@ -270,10 +270,8 @@ func main() {
 		api.POST("/refunds/:id/reject", handlers.RequireAdminPermission("refunds.write"), refundHandler.RejectRefund)
 	}
 
-	// Initialize settlement scheduler (aligned to Sri Lanka Midnight 00:00:00)
-	settlementScheduler := services.NewSettlementScheduler(database.DB)
-	settlementScheduler.Start()
-	log.Println("✅ Settlement scheduler started")
+	// NOTE: Automated settlement scheduling is now handled by the standalone Choreo Scheduled Task (./cmd/settlement-task).
+	// Manual trigger via POST /api/settlements/process-now remains active for the Admin Dashboard UI.
 
 	log.Printf("Server starting on port %s", cfg.Port)
 	if err := r.Run(":" + cfg.Port); err != nil {

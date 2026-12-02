@@ -11,6 +11,30 @@ import (
 
 var DB *sql.DB
 
+// InitConnectionOnly opens a lightweight PostgreSQL connection pool without running DDL schema migrations.
+// Ideal for short-lived scheduled tasks and cron workers.
+func InitConnectionOnly(cfg *config.Config) {
+	if cfg.DatabaseURL == "" {
+		log.Fatal("DATABASE_URL is not configured")
+	}
+
+	var err error
+	DB, err = sql.Open("postgres", cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("Error opening database connection: %v", err)
+	}
+
+	DB.SetMaxOpenConns(3)
+	DB.SetMaxIdleConns(1)
+	DB.SetConnMaxLifetime(time.Duration(cfg.ConnMaxLifetime) * time.Second)
+
+	if err = DB.Ping(); err != nil {
+		log.Fatalf("Error connecting to the database: %v", err)
+	}
+
+	log.Println("Successfully connected to the database (worker mode)")
+}
+
 func Init(cfg *config.Config) {
 	var err error
 	DB, err = sql.Open("postgres", cfg.DatabaseURL)
