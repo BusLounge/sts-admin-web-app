@@ -46,32 +46,32 @@ func normalizeAssistanceLevel(level string) (string, error) {
 	}
 }
 
-func validatePricingPayload(planCode, planName string, price float64, assistanceLevel string, features []string) (string, string, float64, string, []byte, error) {
+func validatePricingPayload(planCode, planName string, price float64, assistanceLevel string, features []string) (string, string, float64, string, string, error) {
 	code := strings.TrimSpace(planCode)
 	name := strings.TrimSpace(planName)
 	if code == "" || len(code) > 50 {
-		return "", "", 0, "", nil, fmt.Errorf("plan_code is required and must be at most 50 characters")
+		return "", "", 0, "", "", fmt.Errorf("plan_code is required and must be at most 50 characters")
 	}
 	if name == "" || len(name) > 100 {
-		return "", "", 0, "", nil, fmt.Errorf("plan_name is required and must be at most 100 characters")
+		return "", "", 0, "", "", fmt.Errorf("plan_name is required and must be at most 100 characters")
 	}
 	if math.IsNaN(price) || math.IsInf(price, 0) || price < 0 || price > 9999999999.99 {
-		return "", "", 0, "", nil, fmt.Errorf("price_per_trip must be a valid non-negative LKR amount")
+		return "", "", 0, "", "", fmt.Errorf("price_per_trip must be a valid non-negative LKR amount")
 	}
 	roundedPrice := math.Round(price*100) / 100
 
 	lvl, err := normalizeAssistanceLevel(assistanceLevel)
 	if err != nil {
-		return "", "", 0, "", nil, err
+		return "", "", 0, "", "", err
 	}
 
 	cleanedFeatures := normalizeFeatures(features)
 	featuresJSON, err := json.Marshal(cleanedFeatures)
 	if err != nil {
-		return "", "", 0, "", nil, fmt.Errorf("invalid assistance_features: %w", err)
+		return "", "", 0, "", "", fmt.Errorf("invalid assistance_features: %w", err)
 	}
 
-	return code, name, roundedPrice, lvl, featuresJSON, nil
+	return code, name, roundedPrice, lvl, string(featuresJSON), nil
 }
 
 // ListServicePricing lists all options for admins (optional status & search filter) with active owner counts.
@@ -249,7 +249,7 @@ func (r *ServicePricingRepository) CreateServicePricing(req models.CreateService
 		INSERT INTO public.bus_service_pricing (
 			plan_code, plan_name, description, price_per_trip,
 			assistance_level, assistance_features, version, status, created_by_admin_id
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+		) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9)
 		RETURNING id
 	`, code, name, descVal, price, lvl, featuresJSON, nextVersion, status, adminID).Scan(&newID)
 	if err != nil {
@@ -283,7 +283,7 @@ func (r *ServicePricingRepository) UpdateServicePricing(id uuid.UUID, req models
 		    description = $3,
 		    price_per_trip = $4,
 		    assistance_level = $5,
-		    assistance_features = $6,
+		    assistance_features = $6::jsonb,
 		    updated_at = NOW()
 		WHERE id = $7
 	`, code, name, descVal, price, lvl, featuresJSON, id)
