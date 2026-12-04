@@ -29,6 +29,7 @@ export class NavbarComponent implements OnInit {
       route: '/bus-management',
       children: [
         { label: 'Bus Owners', route: '/bus-owners' },
+        { label: 'Special Assistance & Pricing', route: '/service-pricing' },
         { label: 'Route Permits', route: '/bus-management' },
         { label: 'Scheduled Trips', route: '/scheduled-trips' }
       ]

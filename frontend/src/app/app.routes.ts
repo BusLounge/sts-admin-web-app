@@ -49,6 +49,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/bus-owners/bus-owners.component').then(m => m.BusOwnersComponent) 
   },
   { 
+    path: 'service-pricing', 
+    canActivate: [adminAuthGuard],
+    loadComponent: () => import('./pages/service-pricing/service-pricing.component').then(m => m.ServicePricingComponent) 
+  },
+  { 
     path: 'bus-management/edit/:id', 
     canActivate: [adminAuthGuard],
     loadComponent: () => import('./pages/bus-management/edit-bus.component').then(m => m.EditBusComponent) 

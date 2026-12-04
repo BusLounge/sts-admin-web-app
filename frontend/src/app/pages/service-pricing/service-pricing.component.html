@@ -1,0 +1,462 @@
+<div class="service-pricing-container">
+  <!-- Top Navigation Row -->
+  <div class="top-navigation-row">
+    <div class="app-branding">
+      <div class="logo-circle">
+        <i class="fas fa-bus"></i>
+      </div>
+      <span class="app-name">BusLounge</span>
+    </div>
+
+    <app-navbar></app-navbar>
+
+    <div class="header-actions">
+      <button class="icon-btn notification-btn" (click)="toggleNotificationPanel()" title="Notifications">
+        <i class="fas fa-bell"></i>
+        <span *ngIf="notificationService.totalPendingCount > 0" class="notification-badge">
+          {{ notificationService.totalPendingCount }}
+        </span>
+      </button>
+
+      <div class="profile-dropdown-container">
+        <button class="icon-btn profile-btn" (click)="toggleProfileMenu()" title="Profile">
+          <i class="fas fa-user"></i>
+        </button>
+        <div class="dropdown-menu" *ngIf="showProfileMenu">
+          <a routerLink="/settings" class="dropdown-item">
+            <i class="fas fa-cog"></i> Profile settings
+          </a>
+          <a (click)="logout()" class="dropdown-item">
+            <i class="fas fa-sign-out-alt"></i> Log out
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Panel -->
+  <app-notification-panel
+    *ngIf="showNotificationPanel"
+    (close)="closeNotificationPanel()">
+  </app-notification-panel>
+
+  <!-- Page Header -->
+  <div class="page-header">
+    <div>
+      <h2><i class="fas fa-wheelchair"></i> Special Assistance & Service Pricing</h2>
+      <p class="subtitle">
+        Manage dynamic per-trip LKR pricing options &amp; Special Assistance tiers for bus owners, and track live owner selections.
+      </p>
+    </div>
+    <div class="header-sync-controls">
+      <span class="live-sync-pill" title="Updates immediately on edits and auto-syncs every 15s">
+        <span class="pulse-dot"></span>
+        Live Sync
+        <span *ngIf="lastSyncedAt"> · {{ lastSyncedAt | date:'mediumTime' }}</span>
+      </span>
+      <button class="btn-secondary" (click)="syncBothTables()">
+        <i class="fas fa-sync-alt"></i> Sync Now
+      </button>
+      <button class="btn-primary" (click)="openCreateModal()">
+        <i class="fas fa-plus"></i> New Option
+      </button>
+    </div>
+  </div>
+
+  <!-- Feedback Banner -->
+  <div *ngIf="feedbackAlert" class="feedback-banner" [ngClass]="'banner-' + feedbackAlert.type">
+    <i class="fas"
+       [ngClass]="{
+         'fa-check-circle': feedbackAlert.type === 'success',
+         'fa-exclamation-circle': feedbackAlert.type === 'error',
+         'fa-info-circle': feedbackAlert.type === 'info'
+       }"></i>
+    <span>{{ feedbackAlert.message }}</span>
+    <button class="banner-close" (click)="feedbackAlert = null">&times;</button>
+  </div>
+
+  <!-- Summary KPI Cards -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon icon-blue"><i class="fas fa-tags"></i></div>
+      <div class="stat-content">
+        <div class="stat-value">{{ options.length }}</div>
+        <div class="stat-label">Total Pricing Options</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon icon-green"><i class="fas fa-check-double"></i></div>
+      <div class="stat-content">
+        <div class="stat-value">{{ publishedCount }}</div>
+        <div class="stat-label">Published (Selectable)</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon icon-indigo"><i class="fas fa-building"></i></div>
+      <div class="stat-content">
+        <div class="stat-value">{{ activeOwnersCount }}</div>
+        <div class="stat-label">Bus Owners Subscribed</div>
+      </div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon icon-amber"><i class="fas fa-hourglass-half"></i></div>
+      <div class="stat-content">
+        <div class="stat-value">{{ unassignedOwnersCount }}</div>
+        <div class="stat-label">Awaiting Selection</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- TABLE 1: SPECIAL ASSISTANCE & PRICING OPTIONS MANAGEMENT                -->
+  <!-- ======================================================================= -->
+  <div class="panel-card">
+    <div class="panel-header">
+      <div>
+        <h3>1. Special Assistance &amp; Pricing Options</h3>
+        <p class="panel-desc">
+          Create, edit, publish, or deactivate options available to bus owners. Edits immediately update subscribed bus owners below.
+        </p>
+      </div>
+      <div class="panel-filters">
+        <input
+          type="text"
+          class="filter-input"
+          placeholder="Search code, name, or description..."
+          [(ngModel)]="optionSearch"
+          (input)="loadOptions()"
+        />
+        <select class="filter-select" [(ngModel)]="optionStatusFilter" (change)="loadOptions()">
+          <option value="all">All Statuses</option>
+          <option value="published">Published</option>
+          <option value="draft">Draft</option>
+          <option value="retired">Deactivated</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Plan Code</th>
+            <th>Option Name &amp; Description</th>
+            <th>Price / Trip (LKR)</th>
+            <th>Special Assistance Tier &amp; Features</th>
+            <th>Active Owners</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="isLoadingOptions">
+            <td colspan="7" class="empty-cell">
+              <i class="fas fa-spinner fa-spin"></i> Loading options...
+            </td>
+          </tr>
+          <tr *ngIf="!isLoadingOptions && options.length === 0">
+            <td colspan="7" class="empty-cell">
+              No pricing options found. Click <strong>New Option</strong> to create one.
+            </td>
+          </tr>
+          <tr *ngFor="let opt of options">
+            <td>
+              <span class="code-badge">{{ opt.plan_code }}</span>
+              <div class="sub-meta">v{{ opt.version }}</div>
+            </td>
+            <td class="name-col">
+              <div class="primary-text">{{ opt.plan_name }}</div>
+              <div class="secondary-text">{{ opt.description || 'No description provided' }}</div>
+            </td>
+            <td class="price-col">
+              <span class="price-tag">LKR {{ opt.price_per_trip | number:'1.2-2' }}</span>
+            </td>
+            <td>
+              <span class="level-badge" [ngClass]="'level-' + opt.assistance_level">
+                {{ opt.assistance_level | titlecase }}
+              </span>
+              <div class="feature-chips" *ngIf="opt.assistance_features.length > 0">
+                <span class="chip" *ngFor="let feat of opt.assistance_features">{{ feat }}</span>
+              </div>
+              <div class="secondary-text" *ngIf="opt.assistance_features.length === 0">No extra tags</div>
+            </td>
+            <td>
+              <span class="count-pill">{{ opt.active_owners_count }}</span>
+            </td>
+            <td>
+              <span class="status-badge" [ngClass]="'status-' + opt.status">
+                {{ opt.status === 'retired' ? 'Deactivated' : (opt.status | titlecase) }}
+              </span>
+            </td>
+            <td class="actions-cell">
+              <button class="btn-action btn-edit" (click)="openEditModal(opt)" title="Edit option details &amp; price">
+                <i class="fas fa-edit"></i> Edit
+              </button>
+              <button
+                *ngIf="opt.status !== 'published'"
+                class="btn-action btn-publish"
+                (click)="publishOption(opt)"
+                title="Publish so bus owners can select this option">
+                <i class="fas fa-check-circle"></i> {{ opt.status === 'retired' ? 'Reactivate' : 'Publish' }}
+              </button>
+              <button
+                *ngIf="opt.status !== 'retired'"
+                class="btn-action btn-deactivate"
+                (click)="deactivateOption(opt)"
+                title="Deactivate option (preserves historical records)">
+                <i class="fas fa-ban"></i> Deactivate
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- TABLE 2: BUS OWNERS & SELECTED OPTIONS REGISTRY                         -->
+  <!-- ======================================================================= -->
+  <div class="panel-card">
+    <div class="panel-header">
+      <div>
+        <h3>2. Bus Owners &amp; Selected Options</h3>
+        <p class="panel-desc">
+          Displays each bus owner company, their selected pricing tag, Special Assistance capabilities, and effective status in real time.
+        </p>
+      </div>
+      <div class="panel-filters">
+        <input
+          type="text"
+          class="filter-input"
+          placeholder="Search company, phone, email, option..."
+          [(ngModel)]="agreementSearch"
+          (input)="loadAgreements()"
+        />
+        <select class="filter-select" [(ngModel)]="agreementModeFilter" (change)="loadAgreements()">
+          <option value="all_owners">All Bus Owners</option>
+          <option value="assigned">Subscribed Only</option>
+          <option value="unassigned">Not Selected Yet</option>
+          <option value="history">Full Agreement History</option>
+        </select>
+        <select class="filter-select" [(ngModel)]="agreementPricingFilter" (change)="loadAgreements()">
+          <option value="">Filter by Option (All)</option>
+          <option *ngFor="let opt of options" [value]="opt.id">
+            {{ opt.plan_code }} — {{ opt.plan_name }}
+          </option>
+        </select>
+      </div>
+    </div>
+
+    <div class="table-wrapper">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Bus Owner / Company</th>
+            <th>Contact Info</th>
+            <th>Fleet</th>
+            <th>Selected Option</th>
+            <th>Special Assistance</th>
+            <th>Price / Trip (LKR)</th>
+            <th>Agreement Status</th>
+            <th>Accepted / Effective</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="isLoadingAgreements">
+            <td colspan="8" class="empty-cell">
+              <i class="fas fa-spinner fa-spin"></i> Loading bus owner agreements...
+            </td>
+          </tr>
+          <tr *ngIf="!isLoadingAgreements && agreements.length === 0">
+            <td colspan="8" class="empty-cell">
+              No bus owner records match your filters.
+            </td>
+          </tr>
+          <tr *ngFor="let ag of agreements">
+            <td>
+              <div class="primary-text">{{ ag.company_name }}</div>
+              <div class="sub-meta">
+                License: {{ ag.license_number || 'N/A' }} ·
+                <span class="verify-tag" [ngClass]="'verify-' + ag.verification_status">
+                  {{ ag.verification_status | titlecase }}
+                </span>
+              </div>
+            </td>
+            <td>
+              <div class="primary-text">{{ ag.contact_person || '—' }}</div>
+              <div class="secondary-text">{{ ag.business_phone || 'No phone' }}</div>
+              <div class="secondary-text">{{ ag.business_email || 'No email' }}</div>
+            </td>
+            <td>
+              <span class="count-pill">{{ ag.total_buses }} {{ ag.total_buses === 1 ? 'bus' : 'buses' }}</span>
+            </td>
+            <td>
+              <ng-container *ngIf="ag.plan_name; else notSelectedPlan">
+                <span class="code-badge">{{ ag.plan_code }}</span>
+                <div class="primary-text mt-1">{{ ag.plan_name }}</div>
+                <div class="sub-meta" *ngIf="ag.pricing_status === 'retired'">
+                  <span class="warn-text">Option Deactivated</span>
+                </div>
+              </ng-container>
+              <ng-template #notSelectedPlan>
+                <span class="muted-italic">No option selected</span>
+              </ng-template>
+            </td>
+            <td>
+              <ng-container *ngIf="ag.assistance_level; else noAssistance">
+                <span class="level-badge" [ngClass]="'level-' + ag.assistance_level">
+                  {{ ag.assistance_level | titlecase }}
+                </span>
+                <div class="feature-chips" *ngIf="ag.assistance_features.length > 0">
+                  <span class="chip" *ngFor="let feat of ag.assistance_features">{{ feat }}</span>
+                </div>
+              </ng-container>
+              <ng-template #noAssistance>—</ng-template>
+            </td>
+            <td class="price-col">
+              <span class="price-tag" *ngIf="ag.price_per_trip !== undefined && ag.price_per_trip !== null">
+                LKR {{ ag.price_per_trip | number:'1.2-2' }}
+              </span>
+              <span *ngIf="ag.price_per_trip === undefined || ag.price_per_trip === null">—</span>
+            </td>
+            <td>
+              <span class="status-badge" [ngClass]="'ag-' + ag.agreement_status">
+                {{ ag.agreement_status === 'not_selected' ? 'Not Selected' : (ag.agreement_status | titlecase) }}
+              </span>
+            </td>
+            <td>
+              <ng-container *ngIf="ag.accepted_at; else noDates">
+                <div class="secondary-text">Accepted: {{ ag.accepted_at | date:'short' }}</div>
+                <div class="secondary-text" *ngIf="ag.effective_from">
+                  Effective: {{ ag.effective_from | date:'short' }}
+                </div>
+                <div class="secondary-text" *ngIf="ag.ended_at">
+                  Ended: {{ ag.ended_at | date:'short' }}
+                </div>
+              </ng-container>
+              <ng-template #noDates>—</ng-template>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- CREATE / EDIT OPTION MODAL                                              -->
+  <!-- ======================================================================= -->
+  <div class="modal-backdrop" *ngIf="showOptionModal" (click)="closeOptionModal()">
+    <div class="modal-dialog" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h3>{{ isEditMode ? 'Edit Special Assistance & Pricing Option' : 'Create Special Assistance & Pricing Option' }}</h3>
+        <button class="modal-close" (click)="closeOptionModal()">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div *ngIf="formError" class="form-error-box">
+          <i class="fas fa-exclamation-triangle"></i> {{ formError }}
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Plan Code <span class="req">*</span></label>
+            <input
+              type="text"
+              [(ngModel)]="formPlanCode"
+              placeholder="e.g., ASSIST-PLUS"
+              maxlength="50"
+            />
+          </div>
+
+          <div class="form-group">
+            <label>Price Per Trip (LKR) <span class="req">*</span></label>
+            <input
+              type="number"
+              [(ngModel)]="formPricePerTrip"
+              min="0"
+              step="0.01"
+              placeholder="e.g., 150.00"
+            />
+          </div>
+        </div>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Option Name <span class="req">*</span></label>
+            <input
+              type="text"
+              [(ngModel)]="formPlanName"
+              placeholder="e.g., Wheelchair & Priority Assistance"
+              maxlength="100"
+            />
+          </div>
+
+          <div class="form-group">
+            <label>Special Assistance Level</label>
+            <select [(ngModel)]="formAssistanceLevel">
+              <option value="basic">Basic Assistance</option>
+              <option value="standard">Standard Assistance</option>
+              <option value="comprehensive">Comprehensive Assistance</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Description</label>
+          <textarea
+            rows="2"
+            [(ngModel)]="formDescription"
+            placeholder="Describe what assistance services are covered per trip...">
+          </textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Included Special Assistance Features</label>
+          <div class="preset-chips">
+            <button
+              type="button"
+              class="preset-chip"
+              *ngFor="let feat of presetFeatures"
+              [class.selected]="isFeatureSelected(feat)"
+              (click)="toggleFeature(feat)">
+              <i class="fas" [ngClass]="isFeatureSelected(feat) ? 'fa-check-square' : 'fa-square'"></i>
+              {{ feat }}
+            </button>
+          </div>
+
+          <div class="custom-feature-row">
+            <input
+              type="text"
+              [(ngModel)]="customFeatureInput"
+              (keyup.enter)="addCustomFeature()"
+              placeholder="Add custom capability tag (press Enter or Add)..."
+            />
+            <button type="button" class="btn-secondary" (click)="addCustomFeature()">Add</button>
+          </div>
+
+          <div class="selected-tags" *ngIf="formSelectedFeatures.length > 0">
+            <span class="chip removable" *ngFor="let f of formSelectedFeatures">
+              {{ f }}
+              <button type="button" (click)="removeFeature(f)">&times;</button>
+            </span>
+          </div>
+        </div>
+
+        <div class="form-group checkbox-group" *ngIf="!isEditMode">
+          <label class="checkbox-label">
+            <input type="checkbox" [(ngModel)]="formPublishImmediately" />
+            <span>Publish immediately so bus owners can select this option right away</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn-secondary" (click)="closeOptionModal()">Cancel</button>
+        <button type="button" class="btn-primary" [disabled]="isSavingOption" (click)="saveOption()">
+          <i class="fas fa-spinner fa-spin" *ngIf="isSavingOption"></i>
+          {{ isEditMode ? 'Save & Sync Changes' : 'Create Option' }}
+        </button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -268,6 +268,19 @@ func main() {
 		api.GET("/refunds/:id", handlers.RequireAdminPermission("refunds.read"), refundHandler.GetRefundByID)
 		api.POST("/refunds/:id/approve", handlers.RequireAdminPermission("refunds.write"), refundHandler.ApproveRefund)
 		api.POST("/refunds/:id/reject", handlers.RequireAdminPermission("refunds.write"), refundHandler.RejectRefund)
+
+		// Special Assistance & Bus Service Pricing Management
+		servicePricingHandler := handlers.NewServicePricingHandler(database.DB)
+		api.GET("/admin/service-pricing", handlers.RequireAdminPermission("pricing.read"), servicePricingHandler.ListAdminServicePricing)
+		api.POST("/admin/service-pricing", handlers.RequireAdminPermission("pricing.write"), servicePricingHandler.CreateAdminServicePricing)
+		api.PUT("/admin/service-pricing/:id", handlers.RequireAdminPermission("pricing.write"), servicePricingHandler.UpdateAdminServicePricing)
+		api.POST("/admin/service-pricing/:id/publish", handlers.RequireAdminPermission("pricing.write"), servicePricingHandler.PublishAdminServicePricing)
+		api.POST("/admin/service-pricing/:id/deactivate", handlers.RequireAdminPermission("pricing.write"), servicePricingHandler.DeactivateAdminServicePricing)
+		api.GET("/admin/pricing-agreements", handlers.RequireAdminPermission("pricing.read"), servicePricingHandler.ListAdminPricingAgreements)
+
+		// Bus Owner App Service Pricing Endpoints
+		api.GET("/bus-owner/service-pricing", servicePricingHandler.ListPublishedServicePricing)
+		api.POST("/bus-owner/pricing-agreements", servicePricingHandler.AcceptBusOwnerServicePricing)
 	}
 
 	// NOTE: Automated settlement scheduling is now handled by the standalone Choreo Scheduled Task (./cmd/settlement-task).

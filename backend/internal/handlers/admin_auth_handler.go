@@ -879,6 +879,19 @@ func getJWTClaimsFromRequest(c *gin.Context) (jwt.MapClaims, error) {
 	return claims, nil
 }
 
+// GetAdminIDFromRequest extracts the authenticated admin UUID from the Bearer JWT.
+func GetAdminIDFromRequest(c *gin.Context) (uuid.UUID, error) {
+	claims, err := getJWTClaimsFromRequest(c)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	adminIDStr, _ := claims["admin_id"].(string)
+	if adminIDStr == "" {
+		return uuid.Nil, fmt.Errorf("admin_id missing in token claims")
+	}
+	return uuid.Parse(adminIDStr)
+}
+
 func isValidAppScope(appScope string) bool {
 	return appScope == "bus" || appScope == "driver" || appScope == "lounges" || appScope == "passenger"
 }
