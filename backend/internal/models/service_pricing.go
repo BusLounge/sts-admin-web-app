@@ -12,9 +12,6 @@ type BusServicePricing struct {
 	PlanName           string    `json:"plan_name"`
 	Description        *string   `json:"description,omitempty"`
 	PricePerTrip       float64   `json:"price_per_trip"`
-	AssistanceLevel    string    `json:"assistance_level"`
-	AssistanceFeatures []string  `json:"assistance_features"`
-	Version            int       `json:"version"`
 	Status             string    `json:"status"`
 	CreatedByAdminID   uuid.UUID `json:"created_by_admin_id"`
 	CreatedByAdminName string    `json:"created_by_admin_name,omitempty"`
@@ -24,22 +21,18 @@ type BusServicePricing struct {
 }
 
 type CreateServicePricingRequest struct {
-	PlanCode           string   `json:"plan_code" binding:"required"`
-	PlanName           string   `json:"plan_name" binding:"required"`
-	Description        *string  `json:"description"`
-	PricePerTrip       float64  `json:"price_per_trip"`
-	AssistanceLevel    string   `json:"assistance_level"`
-	AssistanceFeatures []string `json:"assistance_features"`
-	PublishImmediately bool     `json:"publish_immediately"`
+	PlanCode           string  `json:"plan_code" binding:"required"`
+	PlanName           string  `json:"plan_name" binding:"required"`
+	Description        *string `json:"description"`
+	PricePerTrip       float64 `json:"price_per_trip"`
+	PublishImmediately bool    `json:"publish_immediately"`
 }
 
 type UpdateServicePricingRequest struct {
-	PlanCode           string   `json:"plan_code" binding:"required"`
-	PlanName           string   `json:"plan_name" binding:"required"`
-	Description        *string  `json:"description"`
-	PricePerTrip       float64  `json:"price_per_trip"`
-	AssistanceLevel    string   `json:"assistance_level"`
-	AssistanceFeatures []string `json:"assistance_features"`
+	PlanCode     string  `json:"plan_code" binding:"required"`
+	PlanName     string  `json:"plan_name" binding:"required"`
+	Description  *string `json:"description"`
+	PricePerTrip float64 `json:"price_per_trip"`
 }
 
 type BusOwnerPricingAgreementView struct {
@@ -57,10 +50,7 @@ type BusOwnerPricingAgreementView struct {
 	PlanCode           *string    `json:"plan_code,omitempty"`
 	PlanName           *string    `json:"plan_name,omitempty"`
 	PricePerTrip       *float64   `json:"price_per_trip,omitempty"`
-	AssistanceLevel    *string    `json:"assistance_level,omitempty"`
-	AssistanceFeatures []string   `json:"assistance_features"`
 	PricingStatus      *string    `json:"pricing_status,omitempty"`
-	PricingVersion     *int       `json:"pricing_version,omitempty"`
 	AgreementStatus    string     `json:"agreement_status"`
 	AcceptedAt         *time.Time `json:"accepted_at,omitempty"`
 	EffectiveFrom      *time.Time `json:"effective_from,omitempty"`

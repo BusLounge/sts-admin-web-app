@@ -10,7 +10,6 @@ import { NotificationService } from '../../core/services/notification.service';
 import { AdminAuthService } from '../../core/services/admin-auth.service';
 import { ServicePricingService } from '../../core/services/service-pricing.service';
 import {
-  AssistanceLevel,
   BusOwnerPricingAgreement,
   BusServicePricing,
   CreateServicePricingPayload,
@@ -58,20 +57,8 @@ export class ServicePricingComponent implements OnInit, OnDestroy {
   formPlanCode = '';
   formPlanName = '';
   formPricePerTrip: number | null = 0;
-  formAssistanceLevel: AssistanceLevel = 'standard';
   formDescription = '';
   formPublishImmediately = true;
-  formSelectedFeatures: string[] = [];
-  customFeatureInput = '';
-
-  readonly presetFeatures: string[] = [
-    'Wheelchair Ramp Access',
-    'Priority Boarding',
-    'Trained Attendant',
-    'Luggage & Escort Support',
-    'Priority Reserved Seating',
-    'Audio & Visual Announcements'
-  ];
 
   constructor(
     private pricingService: ServicePricingService,
@@ -208,11 +195,8 @@ export class ServicePricingComponent implements OnInit, OnDestroy {
     this.formPlanCode = '';
     this.formPlanName = '';
     this.formPricePerTrip = 150;
-    this.formAssistanceLevel = 'standard';
     this.formDescription = '';
     this.formPublishImmediately = true;
-    this.formSelectedFeatures = ['Wheelchair Ramp Access', 'Priority Boarding'];
-    this.customFeatureInput = '';
     this.showOptionModal = true;
   }
 
@@ -223,41 +207,13 @@ export class ServicePricingComponent implements OnInit, OnDestroy {
     this.formPlanCode = option.plan_code;
     this.formPlanName = option.plan_name;
     this.formPricePerTrip = option.price_per_trip;
-    this.formAssistanceLevel = option.assistance_level || 'standard';
     this.formDescription = option.description || '';
-    this.formSelectedFeatures = [...(option.assistance_features || [])];
-    this.customFeatureInput = '';
     this.showOptionModal = true;
   }
 
   closeOptionModal(): void {
     this.showOptionModal = false;
     this.isSavingOption = false;
-  }
-
-  isFeatureSelected(feature: string): boolean {
-    return this.formSelectedFeatures.includes(feature);
-  }
-
-  toggleFeature(feature: string): void {
-    if (this.isFeatureSelected(feature)) {
-      this.formSelectedFeatures = this.formSelectedFeatures.filter((f) => f !== feature);
-    } else {
-      this.formSelectedFeatures = [...this.formSelectedFeatures, feature];
-    }
-  }
-
-  addCustomFeature(): void {
-    const trimmed = this.customFeatureInput.trim();
-    if (!trimmed) return;
-    if (!this.formSelectedFeatures.includes(trimmed)) {
-      this.formSelectedFeatures = [...this.formSelectedFeatures, trimmed];
-    }
-    this.customFeatureInput = '';
-  }
-
-  removeFeature(feature: string): void {
-    this.formSelectedFeatures = this.formSelectedFeatures.filter((f) => f !== feature);
   }
 
   saveOption(): void {
@@ -286,9 +242,7 @@ export class ServicePricingComponent implements OnInit, OnDestroy {
         plan_code: code,
         plan_name: name,
         description: this.formDescription.trim() || undefined,
-        price_per_trip: price,
-        assistance_level: this.formAssistanceLevel,
-        assistance_features: this.formSelectedFeatures
+        price_per_trip: price
       };
 
       this.pricingService
@@ -314,8 +268,6 @@ export class ServicePricingComponent implements OnInit, OnDestroy {
         plan_name: name,
         description: this.formDescription.trim() || undefined,
         price_per_trip: price,
-        assistance_level: this.formAssistanceLevel,
-        assistance_features: this.formSelectedFeatures,
         publish_immediately: this.formPublishImmediately
       };
 

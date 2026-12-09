@@ -41,7 +41,7 @@ This document provides the complete, authoritative schema reference for the **Sm
 | 17 | [`bus_owners`](#table-bus_owners) | 2. Fleet, Operators & Staff | `id` | 21 | 1 | 0 | Bus operator/company profiles, licenses, verification documents, and PayHere bank account details. |
 | 18 | [`bus_seat_layout_seats`](#table-bus_seat_layout_seats) | 2. Fleet, Operators & Staff | `id` | 9 | 1 | 0 | Individual seat coordinates (row, position, window/aisle flags) belonging to a seat layout template. |
 | 19 | [`bus_seat_layout_templates`](#table-bus_seat_layout_templates) | 2. Fleet, Operators & Staff | `id` | 9 | 1 | 0 | Reusable bus seating layout templates created by admins. |
-| 20 | [`bus_service_pricing`](#table-bus_service_pricing) | 2. Fleet, Operators & Staff | `id` | 12 | 1 | 0 | Admin-managed Special Assistance tiers & fixed LKR per-trip pricing options for bus owners. |
+| 20 | [`bus_service_pricing`](#table-bus_service_pricing) | 2. Fleet, Operators & Staff | `id` | 9 | 1 | 0 | Admin-managed fixed LKR per-trip Special Assistance pricing options for bus owners. |
 | 21 | [`bus_staff`](#table-bus_staff) | 2. Fleet, Operators & Staff | `id` | 22 | 2 | 0 | Driver and conductor profiles, driving licenses, experience, and verification states. |
 | 22 | [`bus_staff_employment`](#table-bus_staff_employment) | 2. Fleet, Operators & Staff | `id` | 14 | 2 | 0 | Employment history linking drivers/conductors to bus owners with status, salary, and ratings. |
 | 23 | [`buses`](#table-buses) | 2. Fleet, Operators & Staff | `id` | 18 | 3 | 0 | Registered fleet vehicles linked to a bus owner, route permit, and seat layout template. |
@@ -1074,24 +1074,21 @@ Each table below is grouped by functional domain and presents every column in `o
 
 #### Table: `bus_service_pricing`
 - **Domain:** 2. Fleet, Operators & Staff
-- **Purpose:** Admin-managed Special Assistance tiers & fixed LKR per-trip pricing options for bus owners.
+- **Purpose:** Admin-managed fixed LKR per-trip Special Assistance pricing options for bus owners.
 - **Primary Key:** `id`
-- **Unique Constraints:** `(plan_code, version)`
+- **Unique Constraints:** `(plan_code)`
 
 | # | Column Name | Data Type | Nullable | Default | Key / Constraints | Notes |
 | :---: | :--- | :--- | :---: | :--- | :--- | :--- |
 | 1 | `id` | `uuid` | NO | `uuid_generate_v4()` | PK | — |
-| 2 | `plan_code` | `varchar(50)` | NO | — | UQ(plan_code,version) | — |
+| 2 | `plan_code` | `varchar(50)` | NO | — | UQ | — |
 | 3 | `plan_name` | `varchar(100)` | NO | — | — | — |
 | 4 | `description` | `text` | YES | — | — | — |
 | 5 | `price_per_trip` | `numeric(12,2)` | NO | — | — | `((price_per_trip >= (0)::numeric))` |
-| 6 | `assistance_level` | `varchar(30)` | NO | `'standard'::character varying` | — | `((assistance_level::text = ANY (ARRAY['basic', 'standard', 'comprehensive'])))` |
-| 7 | `assistance_features` | `jsonb` | NO | `'[]'::jsonb` | — | — |
-| 8 | `version` | `integer` | NO | `1` | UQ(plan_code,version) | — |
-| 9 | `status` | `varchar(20)` | NO | `'draft'::character varying` | — | `((status::text = ANY (ARRAY['draft', 'published', 'retired'])))` |
-| 10 | `created_by_admin_id` | `uuid` | NO | — | FK -> `admin_users.id` | — |
-| 11 | `created_at` | `timestamptz` | NO | `now()` | — | — |
-| 12 | `updated_at` | `timestamptz` | NO | `now()` | — | — |
+| 6 | `status` | `varchar(20)` | NO | `'draft'::character varying` | — | `((status::text = ANY (ARRAY['draft', 'published', 'retired'])))` |
+| 7 | `created_by_admin_id` | `uuid` | NO | — | FK -> `admin_users.id` | — |
+| 8 | `created_at` | `timestamptz` | NO | `now()` | — | — |
+| 9 | `updated_at` | `timestamptz` | NO | `now()` | — | — |
 
 #### Table: `bus_staff`
 - **Domain:** 2. Fleet, Operators & Staff

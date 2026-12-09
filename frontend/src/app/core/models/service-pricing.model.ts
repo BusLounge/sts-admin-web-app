@@ -1,5 +1,4 @@
 export type PricingStatus = 'draft' | 'published' | 'retired';
-export type AssistanceLevel = 'basic' | 'standard' | 'comprehensive';
 export type AgreementStatus = 'active' | 'ended' | 'cancelled' | 'not_selected';
 
 export interface BusServicePricing {
@@ -8,9 +7,6 @@ export interface BusServicePricing {
   plan_name: string;
   description?: string;
   price_per_trip: number;
-  assistance_level: AssistanceLevel;
-  assistance_features: string[];
-  version: number;
   status: PricingStatus;
   created_by_admin_id: string;
   created_by_admin_name?: string;
@@ -24,8 +20,6 @@ export interface CreateServicePricingPayload {
   plan_name: string;
   description?: string;
   price_per_trip: number;
-  assistance_level: AssistanceLevel;
-  assistance_features: string[];
   publish_immediately: boolean;
 }
 
@@ -34,8 +28,6 @@ export interface UpdateServicePricingPayload {
   plan_name: string;
   description?: string;
   price_per_trip: number;
-  assistance_level: AssistanceLevel;
-  assistance_features: string[];
 }
 
 export interface BusOwnerPricingAgreement {
@@ -53,10 +45,7 @@ export interface BusOwnerPricingAgreement {
   plan_code?: string;
   plan_name?: string;
   price_per_trip?: number;
-  assistance_level?: AssistanceLevel;
-  assistance_features: string[];
   pricing_status?: PricingStatus;
-  pricing_version?: number;
   agreement_status: AgreementStatus;
   accepted_at?: string;
   effective_from?: string;

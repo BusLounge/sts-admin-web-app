@@ -2,7 +2,6 @@ package database
 
 import (
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -20,58 +19,20 @@ func NewServicePricingRepository(db *sql.DB) *ServicePricingRepository {
 	return &ServicePricingRepository{db: db}
 }
 
-func normalizeFeatures(features []string) []string {
-	seen := make(map[string]bool)
-	cleaned := make([]string, 0, len(features))
-	for _, f := range features {
-		trimmed := strings.TrimSpace(f)
-		if trimmed != "" && !seen[trimmed] {
-			seen[trimmed] = true
-			cleaned = append(cleaned, trimmed)
-		}
-	}
-	return cleaned
-}
-
-func normalizeAssistanceLevel(level string) (string, error) {
-	lvl := strings.ToLower(strings.TrimSpace(level))
-	if lvl == "" {
-		return "standard", nil
-	}
-	switch lvl {
-	case "basic", "standard", "comprehensive":
-		return lvl, nil
-	default:
-		return "", fmt.Errorf("invalid assistance_level '%s'; must be basic, standard, or comprehensive", level)
-	}
-}
-
-func validatePricingPayload(planCode, planName string, price float64, assistanceLevel string, features []string) (string, string, float64, string, string, error) {
+func validatePricingPayload(planCode, planName string, price float64) (string, string, float64, error) {
 	code := strings.TrimSpace(planCode)
 	name := strings.TrimSpace(planName)
 	if code == "" || len(code) > 50 {
-		return "", "", 0, "", "", fmt.Errorf("plan_code is required and must be at most 50 characters")
+		return "", "", 0, fmt.Errorf("plan_code is required and must be at most 50 characters")
 	}
 	if name == "" || len(name) > 100 {
-		return "", "", 0, "", "", fmt.Errorf("plan_name is required and must be at most 100 characters")
+		return "", "", 0, fmt.Errorf("plan_name is required and must be at most 100 characters")
 	}
 	if math.IsNaN(price) || math.IsInf(price, 0) || price < 0 || price > 9999999999.99 {
-		return "", "", 0, "", "", fmt.Errorf("price_per_trip must be a valid non-negative LKR amount")
+		return "", "", 0, fmt.Errorf("price_per_trip must be a valid non-negative LKR amount")
 	}
 	roundedPrice := math.Round(price*100) / 100
-
-	lvl, err := normalizeAssistanceLevel(assistanceLevel)
-	if err != nil {
-		return "", "", 0, "", "", err
-	}
-
-	cleanedFeatures := normalizeFeatures(features)
-	featuresJSON, err := json.Marshal(cleanedFeatures)
-	if err != nil {
-		return "", "", 0, "", "", fmt.Errorf("invalid assistance_features: %w", err)
-	}
-
-	return code, name, roundedPrice, lvl, string(featuresJSON), nil
+	return code, name, roundedPrice, nil
 }
 
 // ListServicePricing lists all options for admins (optional status & search filter) with active owner counts.
@@ -104,9 +65,6 @@ func (r *ServicePricingRepository) ListServicePricing(statusFilter, search strin
 			p.plan_name,
 			p.description,
 			p.price_per_trip,
-			p.assistance_level,
-			COALESCE(p.assistance_features, '[]'::jsonb),
-			p.version,
 			p.status,
 			p.created_by_admin_id,
 			COALESCE(au.full_name, au.email, '') AS created_by_admin_name,
@@ -133,7 +91,6 @@ func (r *ServicePricingRepository) ListServicePricing(statusFilter, search strin
 	for rows.Next() {
 		var item models.BusServicePricing
 		var desc sql.NullString
-		var featuresRaw []byte
 
 		err := rows.Scan(
 			&item.ID,
@@ -141,9 +98,6 @@ func (r *ServicePricingRepository) ListServicePricing(statusFilter, search strin
 			&item.PlanName,
 			&desc,
 			&item.PricePerTrip,
-			&item.AssistanceLevel,
-			&featuresRaw,
-			&item.Version,
 			&item.Status,
 			&item.CreatedByAdminID,
 			&item.CreatedByAdminName,
@@ -158,12 +112,6 @@ func (r *ServicePricingRepository) ListServicePricing(statusFilter, search strin
 			d := desc.String
 			item.Description = &d
 		}
-		if err := json.Unmarshal(featuresRaw, &item.AssistanceFeatures); err != nil {
-			item.AssistanceFeatures = []string{}
-		}
-		if item.AssistanceFeatures == nil {
-			item.AssistanceFeatures = []string{}
-		}
 		items = append(items, item)
 	}
 	return items, nil
@@ -174,8 +122,7 @@ func (r *ServicePricingRepository) GetServicePricingByID(id uuid.UUID) (*models.
 	query := `
 		SELECT
 			p.id, p.plan_code, p.plan_name, p.description, p.price_per_trip,
-			p.assistance_level, COALESCE(p.assistance_features, '[]'::jsonb),
-			p.version, p.status, p.created_by_admin_id,
+			p.status, p.created_by_admin_id,
 			COALESCE(au.full_name, au.email, '') AS created_by_admin_name,
 			COUNT(a.id) FILTER (WHERE a.status = 'active') AS active_owners_count,
 			p.created_at, p.updated_at
@@ -187,12 +134,10 @@ func (r *ServicePricingRepository) GetServicePricingByID(id uuid.UUID) (*models.
 	`
 	var item models.BusServicePricing
 	var desc sql.NullString
-	var featuresRaw []byte
 
 	err := r.db.QueryRow(query, id).Scan(
 		&item.ID, &item.PlanCode, &item.PlanName, &desc, &item.PricePerTrip,
-		&item.AssistanceLevel, &featuresRaw, &item.Version, &item.Status,
-		&item.CreatedByAdminID, &item.CreatedByAdminName, &item.ActiveOwnersCount,
+		&item.Status, &item.CreatedByAdminID, &item.CreatedByAdminName, &item.ActiveOwnersCount,
 		&item.CreatedAt, &item.UpdatedAt,
 	)
 	if err != nil {
@@ -202,28 +147,31 @@ func (r *ServicePricingRepository) GetServicePricingByID(id uuid.UUID) (*models.
 		d := desc.String
 		item.Description = &d
 	}
-	if err := json.Unmarshal(featuresRaw, &item.AssistanceFeatures); err != nil {
-		item.AssistanceFeatures = []string{}
-	}
 	return &item, nil
 }
 
-// CreateServicePricing creates a new option in bus_service_pricing.
+// CreateServicePricing creates a new option in bus_service_pricing with a unique plan_code.
 func (r *ServicePricingRepository) CreateServicePricing(req models.CreateServicePricingRequest, adminID uuid.UUID) (*models.BusServicePricing, error) {
-	code, name, price, lvl, featuresJSON, err := validatePricingPayload(
-		req.PlanCode, req.PlanName, req.PricePerTrip, req.AssistanceLevel, req.AssistanceFeatures,
-	)
+	code, name, price, err := validatePricingPayload(req.PlanCode, req.PlanName, req.PricePerTrip)
 	if err != nil {
 		return nil, err
 	}
 
-	// Ensure created_by_admin_id exists in admin_users
-	var exists bool
-	if err := r.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM public.admin_users WHERE id = $1)`, adminID).Scan(&exists); err != nil {
+	var adminExists bool
+	if err := r.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM public.admin_users WHERE id = $1)`, adminID).Scan(&adminExists); err != nil {
 		return nil, err
 	}
-	if !exists {
+	if !adminExists {
 		return nil, fmt.Errorf("authenticated admin user not found in admin_users")
+	}
+
+	// Enforce unique plan_code (case-insensitive check for clean error messaging)
+	var duplicateExists bool
+	if err := r.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM public.bus_service_pricing WHERE LOWER(plan_code) = LOWER($1))`, code).Scan(&duplicateExists); err != nil {
+		return nil, err
+	}
+	if duplicateExists {
+		return nil, fmt.Errorf("duplicate plan_code '%s': an option with this plan code already exists (edit or reactivate it instead)", code)
 	}
 
 	status := "draft"
@@ -239,19 +187,13 @@ func (r *ServicePricingRepository) CreateServicePricing(req models.CreateService
 		}
 	}
 
-	// Calculate next version if same plan_code exists
-	var maxVersion int
-	_ = r.db.QueryRow(`SELECT COALESCE(MAX(version), 0) FROM public.bus_service_pricing WHERE LOWER(plan_code) = LOWER($1)`, code).Scan(&maxVersion)
-	nextVersion := maxVersion + 1
-
 	var newID uuid.UUID
 	err = r.db.QueryRow(`
 		INSERT INTO public.bus_service_pricing (
-			plan_code, plan_name, description, price_per_trip,
-			assistance_level, assistance_features, version, status, created_by_admin_id
-		) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9)
+			plan_code, plan_name, description, price_per_trip, status, created_by_admin_id
+		) VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id
-	`, code, name, descVal, price, lvl, featuresJSON, nextVersion, status, adminID).Scan(&newID)
+	`, code, name, descVal, price, status, adminID).Scan(&newID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create service pricing option: %w", err)
 	}
@@ -261,11 +203,20 @@ func (r *ServicePricingRepository) CreateServicePricing(req models.CreateService
 
 // UpdateServicePricing updates an option in place so subscribed bus owners immediately reflect updated fields.
 func (r *ServicePricingRepository) UpdateServicePricing(id uuid.UUID, req models.UpdateServicePricingRequest) (*models.BusServicePricing, error) {
-	code, name, price, lvl, featuresJSON, err := validatePricingPayload(
-		req.PlanCode, req.PlanName, req.PricePerTrip, req.AssistanceLevel, req.AssistanceFeatures,
-	)
+	code, name, price, err := validatePricingPayload(req.PlanCode, req.PlanName, req.PricePerTrip)
 	if err != nil {
 		return nil, err
+	}
+
+	var duplicateExists bool
+	if err := r.db.QueryRow(
+		`SELECT EXISTS(SELECT 1 FROM public.bus_service_pricing WHERE LOWER(plan_code) = LOWER($1) AND id <> $2)`,
+		code, id,
+	).Scan(&duplicateExists); err != nil {
+		return nil, err
+	}
+	if duplicateExists {
+		return nil, fmt.Errorf("duplicate plan_code '%s': another option already uses this plan code", code)
 	}
 
 	var descVal sql.NullString
@@ -282,11 +233,9 @@ func (r *ServicePricingRepository) UpdateServicePricing(id uuid.UUID, req models
 		    plan_name = $2,
 		    description = $3,
 		    price_per_trip = $4,
-		    assistance_level = $5,
-		    assistance_features = $6::jsonb,
 		    updated_at = NOW()
-		WHERE id = $7
-	`, code, name, descVal, price, lvl, featuresJSON, id)
+		WHERE id = $5
+	`, code, name, descVal, price, id)
 	if err != nil {
 		return nil, fmt.Errorf("failed to update service pricing option: %w", err)
 	}
@@ -373,10 +322,7 @@ func (r *ServicePricingRepository) ListBusOwnerAgreements(search, filterMode, pr
 				p.plan_code,
 				p.plan_name,
 				p.price_per_trip,
-				p.assistance_level,
-				COALESCE(p.assistance_features, '[]'::jsonb),
 				p.status AS pricing_status,
-				p.version AS pricing_version,
 				a.status AS agreement_status,
 				a.accepted_at,
 				a.effective_from,
@@ -411,10 +357,7 @@ func (r *ServicePricingRepository) ListBusOwnerAgreements(search, filterMode, pr
 				p.plan_code,
 				p.plan_name,
 				p.price_per_trip,
-				p.assistance_level,
-				COALESCE(p.assistance_features, '[]'::jsonb),
 				p.status AS pricing_status,
-				p.version AS pricing_version,
 				COALESCE(a.status, 'not_selected') AS agreement_status,
 				a.accepted_at,
 				a.effective_from,
@@ -439,17 +382,15 @@ func (r *ServicePricingRepository) ListBusOwnerAgreements(search, filterMode, pr
 	for rows.Next() {
 		var row models.BusOwnerPricingAgreementView
 		var agID, uID, prID sql.NullString
-		var pCode, pName, pLvl, pStatus sql.NullString
+		var pCode, pName, pStatus sql.NullString
 		var pPrice sql.NullFloat64
-		var pVer sql.NullInt32
-		var featuresRaw []byte
 		var accAt, effFrom, endAt sql.NullTime
 
 		err := rows.Scan(
 			&agID, &row.BusOwnerID, &uID,
 			&row.CompanyName, &row.ContactPerson, &row.BusinessEmail, &row.BusinessPhone,
 			&row.LicenseNumber, &row.VerificationStatus, &row.TotalBuses,
-			&prID, &pCode, &pName, &pPrice, &pLvl, &featuresRaw, &pStatus, &pVer,
+			&prID, &pCode, &pName, &pPrice, &pStatus,
 			&row.AgreementStatus, &accAt, &effFrom, &endAt,
 		)
 		if err != nil {
@@ -483,23 +424,9 @@ func (r *ServicePricingRepository) ListBusOwnerAgreements(search, filterMode, pr
 			v := pPrice.Float64
 			row.PricePerTrip = &v
 		}
-		if pLvl.Valid {
-			v := pLvl.String
-			row.AssistanceLevel = &v
-		}
 		if pStatus.Valid {
 			v := pStatus.String
 			row.PricingStatus = &v
-		}
-		if pVer.Valid {
-			v := int(pVer.Int32)
-			row.PricingVersion = &v
-		}
-		if err := json.Unmarshal(featuresRaw, &row.AssistanceFeatures); err != nil {
-			row.AssistanceFeatures = []string{}
-		}
-		if row.AssistanceFeatures == nil {
-			row.AssistanceFeatures = []string{}
 		}
 		if accAt.Valid {
 			t := accAt.Time

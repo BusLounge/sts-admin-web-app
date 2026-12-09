@@ -469,17 +469,30 @@ func Init(cfg *config.Config) {
 			plan_name VARCHAR(100) NOT NULL,
 			description TEXT,
 			price_per_trip NUMERIC(12, 2) NOT NULL CHECK (price_per_trip >= 0),
-			assistance_level VARCHAR(30) NOT NULL DEFAULT 'standard'
-				CHECK (assistance_level IN ('basic', 'standard', 'comprehensive')),
-			assistance_features JSONB NOT NULL DEFAULT '[]'::jsonb,
-			version INTEGER NOT NULL DEFAULT 1 CHECK (version > 0),
 			status VARCHAR(20) NOT NULL DEFAULT 'draft'
 				CHECK (status IN ('draft', 'published', 'retired')),
 			created_by_admin_id UUID NOT NULL REFERENCES public.admin_users(id) ON DELETE RESTRICT,
 			created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
 			updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-			CONSTRAINT uq_bus_service_pricing_code_version UNIQUE (plan_code, version)
+			CONSTRAINT uq_bus_service_pricing_plan_code UNIQUE (plan_code)
 		);
+
+		ALTER TABLE public.bus_service_pricing DROP CONSTRAINT IF EXISTS uq_bus_service_pricing_code_version;
+		ALTER TABLE public.bus_service_pricing DROP COLUMN IF EXISTS version;
+		ALTER TABLE public.bus_service_pricing DROP COLUMN IF EXISTS assistance_level;
+		ALTER TABLE public.bus_service_pricing DROP COLUMN IF EXISTS assistance_features;
+
+		DO $$
+		BEGIN
+			IF NOT EXISTS (
+				SELECT 1 FROM pg_constraint
+				WHERE conname = 'uq_bus_service_pricing_plan_code'
+				  AND conrelid = 'public.bus_service_pricing'::regclass
+			) THEN
+				ALTER TABLE public.bus_service_pricing
+					ADD CONSTRAINT uq_bus_service_pricing_plan_code UNIQUE (plan_code);
+			END IF;
+		END $$;
 
 		CREATE INDEX IF NOT EXISTS idx_bsp_status ON public.bus_service_pricing(status);
 		CREATE INDEX IF NOT EXISTS idx_bsp_created_by_admin_id ON public.bus_service_pricing(created_by_admin_id);

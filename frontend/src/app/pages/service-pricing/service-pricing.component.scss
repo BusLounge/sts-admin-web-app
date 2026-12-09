@@ -352,45 +352,6 @@
     white-space: nowrap;
   }
 
-  .level-badge {
-    display: inline-block;
-    padding: 0.18rem 0.55rem;
-    border-radius: 999px;
-    font-size: 0.74rem;
-    font-weight: 600;
-    margin-bottom: 0.35rem;
-
-    &.level-basic { background: rgba(100, 116, 139, 0.14); color: #475569; }
-    &.level-standard { background: rgba(37, 99, 235, 0.14); color: #1d4ed8; }
-    &.level-comprehensive { background: rgba(139, 92, 246, 0.15); color: #6d28d9; }
-  }
-
-  .feature-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-  }
-
-  .chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    padding: 0.18rem 0.5rem;
-    border-radius: 6px;
-    font-size: 0.74rem;
-    background: var(--surface-muted, #f1f5f9);
-    border: 1px solid var(--border-subtle, #cbd5e1);
-
-    &.removable button {
-      background: none;
-      border: none;
-      cursor: pointer;
-      color: inherit;
-      font-weight: 700;
-      padding: 0;
-    }
-  }
-
   .count-pill {
     display: inline-block;
     padding: 0.2rem 0.65rem;
@@ -508,7 +469,7 @@
     border: 1px solid var(--border-subtle, #e2e8f0);
     border-radius: 16px;
     width: 100%;
-    max-width: 660px;
+    max-width: 600px;
     max-height: 90vh;
     overflow-y: auto;
     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
@@ -593,49 +554,6 @@
       color: var(--color-text-primary, #1e293b);
       font-size: 0.9rem;
     }
-  }
-
-  .preset-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-    margin-bottom: 0.65rem;
-
-    .preset-chip {
-      padding: 0.35rem 0.65rem;
-      border-radius: 8px;
-      border: 1px solid var(--border-subtle, #cbd5e1);
-      background: var(--surface-muted, #f8fafc);
-      color: var(--color-text-primary, #334155);
-      cursor: pointer;
-      font-size: 0.8rem;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-
-      &.selected {
-        background: rgba(37, 99, 235, 0.14);
-        border-color: #2563eb;
-        color: #1d4ed8;
-        font-weight: 600;
-      }
-    }
-  }
-
-  .custom-feature-row {
-    display: flex;
-    gap: 0.5rem;
-    margin-bottom: 0.6rem;
-
-    input {
-      flex: 1;
-    }
-  }
-
-  .selected-tags {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
   }
 
   .checkbox-label {
